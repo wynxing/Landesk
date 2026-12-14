@@ -3,6 +3,6 @@
   "runtime": "native-win32",
   "channel": "native-verification",
   "downloadUrl": "https://github.com/wynxing/Landesk/releases/download/v1.0.0/LandeskSetup-1.0.0.exe",
-  "sha256": "0000000000000000000000000000000000000000000000000000000000000000",
-  "size": 0
+  "sha256": "6da0eb63c4274a1896651e195d200ae76a3268605b408fb3a97d8cd85a0f27ac",
+  "size": 21689727
 }
