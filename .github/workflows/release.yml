@@ -84,10 +84,10 @@ jobs:
           $exe = '${{ steps.pack.outputs.exe }}'
           $shaFile = "$exe.sha256.txt"
           $notes = @(
-            "Landesk ${{ steps.pack.outputs.version }}"
-            ""
-            "- SHA-256: `${{ steps.pack.outputs.sha256 }}`"
-            "- Size: `${{ steps.pack.outputs.size }}` bytes"
+            'Landesk ${{ steps.pack.outputs.version }}'
+            ''
+            '- SHA-256: `${{ steps.pack.outputs.sha256 }}`'
+            '- Size: `${{ steps.pack.outputs.size }}` bytes'
           ) -join "`n"
           $exists = $false
           try { gh release view $tag *> $null; if ($LASTEXITCODE -eq 0) { $exists = $true } } catch { }
