@@ -831,6 +831,7 @@ void TestSharedGlassPipeline() {
     ks.size = sizeof(ks);
     bool kawaseReady = false;
     bool session0Fallback = false;
+    HRESULT fallbackError = S_OK;
     const ULONGLONG kawaseDeadline = GetTickCount64() + 4000;
     while (GetTickCount64() < kawaseDeadline) {
         MSG msg{};
@@ -852,9 +853,18 @@ void TestSharedGlassPipeline() {
                 break;
             }
         }
-        if (sessionId == 0 && anyFallback) {
-            session0Fallback = true;
-            break;
+        if (anyFallback) {
+            const auto st0 = kawaseRuntimes[0]->Status();
+            const HRESULT err = static_cast<HRESULT>(st0.lastError);
+            const bool captureUnavailable = st0.failed &&
+                (err == E_ACCESSDENIED ||
+                 err == HRESULT_FROM_WIN32(ERROR_NOT_SUPPORTED) ||
+                 err == HRESULT_FROM_WIN32(ERROR_SERVICE_DISABLED));
+            if (sessionId == 0 || captureUnavailable) {
+                session0Fallback = true;
+                fallbackError = err;
+                break;
+            }
         }
         if (allReady && statsFn(&ks) && ks.users == 8 && ks.renderThreads == 1 &&
             ks.dwmAcrylicUsers == 0 && ks.sharedBackdropPixels > 0) {
@@ -864,7 +874,9 @@ void TestSharedGlassPipeline() {
         Sleep(10);
     }
     if (session0Fallback) {
-        std::cout << "SKIP shared-kawase: non-interactive session 0 lacks DComp/WGC\n";
+        std::cout << "SKIP shared-kawase: host lacks DComp/WGC borderless capture (sessionId="
+                  << sessionId << " hr=0x" << std::hex << static_cast<unsigned long>(fallbackError)
+                  << std::dec << ")\n";
     } else {
         if (!kawaseReady) {
             statsFn(&ks);
