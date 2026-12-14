@@ -1,0 +1,38 @@
+name: Windows CI
+
+on:
+  push:
+    branches: [main]
+    paths-ignore:
+      - 'updates.json'
+      - '*.md'
+  pull_request:
+    branches: [main]
+
+jobs:
+  build-and-test:
+    runs-on: windows-latest
+    defaults:
+      run:
+        shell: cmd
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup MSVC x64 toolchain
+        uses: ilammy/msvc-dev-cmd@v1
+        with:
+          arch: x64
+
+      - name: Configure and build (windows-release)
+        working-directory: native-rebuild
+        run: |
+          chcp 65001 >nul
+          cmake --preset windows-release
+          cmake --build --preset windows-release
+
+      - name: Run v2 tests
+        working-directory: native-rebuild
+        run: |
+          chcp 65001 >nul
+          ctest --preset windows-release --output-on-failure

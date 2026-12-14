@@ -20,13 +20,19 @@ if (-not $OutputDirectory) {
     $OutputDirectory = Join-Path $repoRoot 'build-artifacts\native-rebuild\installer'
 }
 
-$iscc = if ($env:LUME_ISCC) { $env:LUME_ISCC } else { Join-Path $env:LOCALAPPDATA 'Programs\Inno Setup 6\ISCC.exe' }
-if (-not (Test-Path -LiteralPath $iscc -PathType Leaf)) {
+$isccCandidates = @(
+    $env:LUME_ISCC,
+    (Join-Path $env:LOCALAPPDATA 'Programs\Inno Setup 6\ISCC.exe'),
+    (Join-Path ${env:ProgramFiles(x86)} 'Inno Setup 6\ISCC.exe'),
+    (Join-Path $env:ProgramFiles 'Inno Setup 6\ISCC.exe')
+) | Where-Object { $_ }
+$iscc = $isccCandidates | Where-Object { Test-Path -LiteralPath $_ -PathType Leaf } | Select-Object -First 1
+if (-not $iscc) {
     $cmd = Get-Command ISCC.exe -ErrorAction SilentlyContinue | Select-Object -First 1
     if ($cmd) { $iscc = $cmd.Source }
 }
-if (-not (Test-Path -LiteralPath $iscc -PathType Leaf)) {
-    throw "Missing Inno Setup 6 compiler (ISCC.exe). Checked: $iscc"
+if (-not $iscc -or -not (Test-Path -LiteralPath $iscc -PathType Leaf)) {
+    throw "Missing Inno Setup 6 compiler (ISCC.exe)."
 }
 
 $versionHeader = Get-Content -LiteralPath (Join-Path $nativeRoot 'core\application_settings\application_settings.h') -Raw

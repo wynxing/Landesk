@@ -1,0 +1,126 @@
+name: Release Installer
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Release tag (leave empty to use v<CurrentVersion>)'
+        required: false
+        default: ''
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: windows-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Setup MSVC x64 toolchain
+        uses: ilammy/msvc-dev-cmd@v1
+        with:
+          arch: x64
+
+      - name: Configure, build and test (windows-release)
+        working-directory: native-rebuild
+        shell: cmd
+        run: |
+          chcp 65001 >nul
+          cmake --preset windows-release
+          cmake --build --preset windows-release
+          ctest --preset windows-release --output-on-failure
+
+      - name: Ensure Inno Setup 6
+        shell: pwsh
+        run: |
+          $found = @(
+            'C:\Program Files (x86)\Inno Setup 6\ISCC.exe',
+            'C:\Program Files\Inno Setup 6\ISCC.exe'
+          ) | Where-Object { Test-Path -LiteralPath $_ -PathType Leaf } | Select-Object -First 1
+          if (-not $found -and -not (Get-Command ISCC.exe -ErrorAction SilentlyContinue)) {
+            choco install innosetup -y --no-progress
+          }
+
+      - name: Build installer package
+        id: pack
+        shell: pwsh
+        run: |
+          $out = & .\native-rebuild\packaging\Build-Installer.ps1
+          $out | ForEach-Object { Write-Output $_ }
+          $exe = ($out | Where-Object { $_ -match '^INSTALLER_PATH=(.+)$' } | ForEach-Object { $Matches[1] }) | Select-Object -First 1
+          $size = ($out | Where-Object { $_ -match '^INSTALLER_SIZE=(\d+)$' } | ForEach-Object { $Matches[1] }) | Select-Object -First 1
+          $sha = ($out | Where-Object { $_ -match '^INSTALLER_SHA256=([a-f0-9]{64})$' } | ForEach-Object { $Matches[1] }) | Select-Object -First 1
+          if (-not $exe -or -not $size -or -not $sha) { throw 'Failed to parse Build-Installer output.' }
+          $header = Get-Content -LiteralPath .\native-rebuild\core\application_settings\application_settings.h -Raw
+          if ($header -notmatch 'CurrentVersion\[\]\s*=\s*"([^"]+)"') { throw 'Failed to read CurrentVersion.' }
+          $ver = $Matches[1]
+          $tag = if ('${{ github.event_name }}' -eq 'workflow_dispatch' -and '${{ inputs.tag }}') {
+            '${{ inputs.tag }}'
+          } elseif ($env:GITHUB_REF_TYPE -eq 'tag') {
+            $env:GITHUB_REF_NAME
+          } else {
+            "v$ver"
+          }
+          Add-Content -LiteralPath $env:GITHUB_OUTPUT -Value "exe=$exe"
+          Add-Content -LiteralPath $env:GITHUB_OUTPUT -Value "sha256=$sha"
+          Add-Content -LiteralPath $env:GITHUB_OUTPUT -Value "size=$size"
+          Add-Content -LiteralPath $env:GITHUB_OUTPUT -Value "version=$ver"
+          Add-Content -LiteralPath $env:GITHUB_OUTPUT -Value "tag=$tag"
+          Add-Content -LiteralPath $env:GITHUB_OUTPUT -Value "filename=$([IO.Path]::GetFileName($exe))"
+
+      - name: Publish GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: pwsh
+        run: |
+          $tag = '${{ steps.pack.outputs.tag }}'
+          $exe = '${{ steps.pack.outputs.exe }}'
+          $shaFile = "$exe.sha256.txt"
+          $notes = @(
+            "Landesk ${{ steps.pack.outputs.version }}"
+            ""
+            "- SHA-256: `${{ steps.pack.outputs.sha256 }}`"
+            "- Size: `${{ steps.pack.outputs.size }}` bytes"
+          ) -join "`n"
+          $exists = $false
+          try { gh release view $tag *> $null; if ($LASTEXITCODE -eq 0) { $exists = $true } } catch { }
+          if ($exists) {
+            gh release upload $tag $exe $shaFile --clobber
+          } else {
+            gh release create $tag $exe $shaFile --title "Landesk $tag" --notes $notes --target ${{ github.sha }}
+          }
+
+      - name: Update updates.json on main
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: pwsh
+        run: |
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git fetch origin main
+          git checkout main
+          git reset --hard origin/main
+          $tag = '${{ steps.pack.outputs.tag }}'
+          $filename = '${{ steps.pack.outputs.filename }}'
+          $manifest = [ordered]@{
+            version = '${{ steps.pack.outputs.version }}'
+            runtime = 'native-win32'
+            channel = 'native-verification'
+            downloadUrl = "https://github.com/wynxing/Landesk/releases/download/$tag/$filename"
+            sha256 = '${{ steps.pack.outputs.sha256 }}'
+            size = [int64]'${{ steps.pack.outputs.size }}'
+          }
+          $manifest | ConvertTo-Json -Depth 4 | Set-Content -LiteralPath .\updates.json -Encoding utf8
+          $diff = git status --porcelain updates.json
+          if ($diff) {
+            git add updates.json
+            git commit -m "chore: update updates.json for $tag"
+            git push origin main
+          }
