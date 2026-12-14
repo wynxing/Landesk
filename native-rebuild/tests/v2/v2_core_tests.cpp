@@ -1466,6 +1466,7 @@ int RunVisualizerEngineTests();
 int RunVisualizerRendererTests();
 
 int main() {
+    std::cout << std::unitbuf;
     TestSettingsCodec();
     TestScreenFit();
     TestMusicModel();
