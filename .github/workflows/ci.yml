@@ -35,4 +35,13 @@ jobs:
         working-directory: native-rebuild
         run: |
           chcp 65001 >nul
+          set "LUME_MATERIAL_DIAGNOSTIC_LOG=%TEMP%\landesk-material-diag.log"
+          del /q "%LUME_MATERIAL_DIAGNOSTIC_LOG%" 2>nul
           ctest --preset windows-release --output-on-failure
+          if errorlevel 1 (
+            if exist "%LUME_MATERIAL_DIAGNOSTIC_LOG%" (
+              echo --- material diagnostic log ---
+              type "%LUME_MATERIAL_DIAGNOSTIC_LOG%"
+            )
+            exit /b 1
+          )

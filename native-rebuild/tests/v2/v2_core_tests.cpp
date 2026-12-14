@@ -866,6 +866,23 @@ void TestSharedGlassPipeline() {
     if (session0Fallback) {
         std::cout << "SKIP shared-kawase: non-interactive session 0 lacks DComp/WGC\n";
     } else {
+        if (!kawaseReady) {
+            statsFn(&ks);
+            const auto st0 = kawaseRuntimes[0]->Status();
+            std::cerr << "shared-kawase diag: sessionId=" << sessionId
+                      << " users=" << ks.users << " renderThreads=" << ks.renderThreads
+                      << " dwmAcrylicUsers=" << ks.dwmAcrylicUsers
+                      << " sharedBackdropPixels=" << ks.sharedBackdropPixels
+                      << " perScenePixels=" << ks.perScenePixels
+                      << " captures=" << ks.captures
+                      << " rt0.init=" << static_cast<int>(st0.initialized)
+                      << " rt0.frameReady=" << static_cast<int>(st0.frameReady)
+                      << " rt0.failed=" << static_cast<int>(st0.failed)
+                      << " rt0.frames=" << st0.frames
+                      << " rt0.lastError=0x" << std::hex << static_cast<unsigned long>(st0.lastError) << std::dec
+                      << " rt0.sources=" << st0.sources
+                      << " rt0.readySources=" << st0.readySources << '\n';
+        }
         Expect(kawaseReady, "8 desktop widgets share 1 Dual Kawase backdrop on 1 render thread");
         if (ks.sharedBackdropPixels != expectedQuarterPx || ks.perScenePixels != 0) {
             std::cerr << "shared-kawase mismatch: actualShared=" << ks.sharedBackdropPixels
