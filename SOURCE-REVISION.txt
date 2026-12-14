@@ -1,0 +1,3 @@
+﻿版本：1.0.0（Landesk 独立源码仓库）
+派生基线：Lumedesktop rewrite/native-v2 @ 5c42f001c6188ff0df919d386e86eb289087d7fe
+更新日期：2026-12-14

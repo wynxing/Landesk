@@ -1,0 +1,13 @@
+build-artifacts/
+native-rebuild/build/
+native-rebuild/out/
+native-rebuild/.vs/
+native-rebuild/.cache/
+LumeSetup-*.exe
+*.user
+*.suo
+*.log
+*.pfx
+*.p12
+.env
+.env.local
